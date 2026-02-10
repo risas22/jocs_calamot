@@ -1,20 +1,20 @@
 library games;
-// Yo declaro la library de juegos, para que todas las clases queden dentro del mismo “paquete” interno.
+// Declaro la library de juegos, para que todas las clases queden dentro del mismo “paquete” interno.
 
 import '../enums.dart';
-// Yo importo GameStyle aquí (y solo aquí), porque en los archivos part NO puedo importar nada.
+// Importo GameStyle aquí (y solo aquí), porque en los archivos part NO puedo importar nada.
 
 part 'video_game.dart';
-// Yo incluyo la clase base genérica VideoGame<T>.
+// Incluyo la clase base genérica VideoGame<T>.
 
 part 'points_game.dart';
-// Yo incluyo el juego de puntos individuales.
+// Incluyo el juego de puntos individuales.
 
 part 'coop_points_game.dart';
-// Yo incluyo el juego cooperativo de puntos.
+// Incluyo el juego cooperativo de puntos.
 
 part 'speedrun_game.dart';
-// Yo incluyo el juego tipo speedrun (tiempo).
+// Incluyo el juego tipo speedrun (tiempo).
 
 part 'winlose_game.dart';
-// Yo incluyo el juego de victorias/derrotas.
+// Incluyo el juego de victorias/derrotas.

@@ -1,9 +1,16 @@
 part of 'games.dart';
-// Yo importo la base.
 
-class SpeedRunGame extends VideoGame<Duration> {
-  // Yo implemento un juego donde la puntuación es un tiempo.
+/// RESUM GENERAL
+/// Represento un joc de tipus *speedrun*, on cada partida guarda un `Duration`.
+/// En aquest joc, **menys temps = millor**.
+/// Per calcular els highscores:
+/// - Agafo la **millor marca (mínima durada)** de cada usuari,
+/// - Ordeno de **menor a major**,
+/// - I mostro només el **Top 10**.
 
+final class SpeedRunGame extends VideoGame<Duration> {
+  /// Constructor del joc SpeedRun.
+  /// Rebo les dades del joc i les passo directament al constructor del pare.
   SpeedRunGame({
     required super.name,
     required super.code,
@@ -12,74 +19,86 @@ class SpeedRunGame extends VideoGame<Duration> {
     required super.rentPrice,
   });
 
+  /// Defineixo el repte diari per al joc de speedrun.
+  /// Aquest missatge es mostra a l’usuari dins la vista del joc.
   @override
   String get dailyChallenge {
-    // Yo defino el reto diario para speedrun.
-
-    return "Acaba en menos de 2h.";
-    // Yo devuelvo un reto acorde.
+    return "Acaba el joc en menys de 2h.";
   }
 
+  /// Genero el text dels highscores del joc.
+  /// Aquí faig un rànquing on guanya qui té el **millor temps** (el més baix).
   @override
   String showHighscores() {
-    // Yo genero el top 10 por “mejor tiempo” de cada usuario.
-
+    // Preparo el top 10: millor marca per usuari (menys temps = millor).
     final entries = <MapEntry<String, Duration>>[];
-    // Yo preparo (email -> mejorTiempo).
 
+    // Recorro totes les puntuacions guardades (email -> llista de durades).
     for (final e in scores.entries) {
       final email = e.key;
       final list = e.value;
 
+      // Si aquest usuari no té cap partida, el salto.
       if (list.isEmpty) continue;
 
+      // Començo assumint que la primera durada és la millor.
       var best = list.first;
-      // Yo asumo inicialmente que el primero es el mejor (menor).
 
+      // Recorro totes les durades per trobar la mínima.
       for (final d in list) {
-        // Yo recorro tiempos.
-
         if (d < best) best = d;
-        // Yo me quedo con el menor, porque menos tiempo = mejor.
       }
 
+      // Guardo l’email i la seva millor marca.
       entries.add(MapEntry(email, best));
     }
 
+    // Ordeno de menor a major perquè menys temps és millor.
     entries.sort((a, b) => a.value.compareTo(b.value));
-    // Yo ordeno de menor a mayor (mejor tiempo arriba).
 
+    // Em quedo només amb els 10 primers.
     final top = entries.take(10).toList();
 
-    if (top.isEmpty) return "No hay highscores todavía.";
+    // Si no hi ha cap registre, ho indico a l’usuari.
+    if (top.isEmpty) return "No hi ha temps registrats encara.";
 
+    // Construeixo el text final amb StringBuffer.
     final buffer = StringBuffer();
-    buffer.writeln("=== HIGHSCORES (SPEEDRUN) ===");
+    buffer.writeln("=== TOP 10 (SPEEDRUN) ===");
 
+    // Escric cada posició del rànquing amb el temps formatat.
     for (var i = 0; i < top.length; i++) {
-      buffer.writeln("${i + 1}. ${top[i].key} -> ${_format(top[i].value)}");
-      // Yo imprimo el tiempo formateado.
+      buffer.writeln(
+        "${i + 1}. ${top[i].key} -> ${_formatDuration(top[i].value)}",
+      );
     }
 
+    // Retorno el text final.
     return buffer.toString();
   }
 
-  String _format(Duration d) {
-    // Yo formateo Duration a hh:mm:ss.
+  /// Formatejo un `Duration` a un text fàcil de llegir:
+  /// Exemple: "1h 10m 5s"
 
-    String two(int n) => n.toString().padLeft(2, '0');
-    // Yo creo una función auxiliar para poner 2 dígitos.
+  String _formatDuration(Duration d) {
+    // Calculo hores, minuts i segons.
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    final s = d.inSeconds % 60;
 
-    final h = two(d.inHours);
-    // Yo calculo horas.
+    // Vaig construint parts del text només si tenen sentit.
+    final parts = <String>[];
 
-    final m = two(d.inMinutes.remainder(60));
-    // Yo calculo minutos restantes.
+    // Si hi ha hores, les mostro.
+    if (h > 0) parts.add("${h}h");
 
-    final s = two(d.inSeconds.remainder(60));
-    // Yo calculo segundos restantes.
+    // Si hi ha minuts, els mostro; i si hi ha hores, també mostro minuts encara que siguin 0.
+    if (m > 0 || h > 0) parts.add("${m}m");
 
-    return "$h:$m:$s";
-    // Yo devuelvo el formato final.
+    // Els segons sempre els mostro.
+    parts.add("${s}s");
+
+    // Ajunto les parts amb espais.
+    return parts.join(' ');
   }
 }

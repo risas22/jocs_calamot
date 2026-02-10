@@ -1,9 +1,13 @@
 part of 'games.dart';
-// Yo indico que este archivo pertenece a la library "games", así puedo extender sealed sin error.
+
+/// RESUM GENERAL
+/// Represento un joc de tipus *punts*, on cada partida genera un número enter.
+/// El rànquing (highscores) es calcula agafant la **millor puntuació de cada usuari**
+/// i ordenant-les de **major a menor**, mostrant només el **top 10**.
 
 final class PointsGame extends VideoGame<int> {
-  // Yo represento un juego donde la puntuación es un int y gana quien tenga más.
-
+  /// Constructor del joc de punts.
+  /// Simplement rebo les dades del joc i les passo al constructor del pare.
   PointsGame({
     required String name,
     required String code,
@@ -17,55 +21,81 @@ final class PointsGame extends VideoGame<int> {
     buyPrice: buyPrice,
     rentPrice: rentPrice,
   );
-  // Yo llamo al constructor del padre con parámetros con nombre.
 
+  /// Defineixo el repte diari específic per als jocs de punts.
+  /// Aquest text es mostra directament a l’usuari.
   @override
-  String get dailyChallenge {
-    return "Aumenta 2000 puntos hoy.";
-  }
-  // Yo defino el reto del día para este tipo de juego.
+  String get dailyChallenge => "Aumenta 2000 punts avui.";
 
+  /// Genero el text dels highscores del joc.
+  /// - Agafo la millor puntuació de cada usuari
+  /// - Ordeno de major a menor
+  /// - Mostro només el top 10
   @override
   String showHighscores() {
-    // Yo ordeno todos los puntos por usuario de mayor a menor.
+    // Creo una llista on guardaré la millor puntuació de cada usuari.
+    List<MapEntry<String, int>> bestByUser = <MapEntry<String, int>>[];
 
-    final entries = <MapEntry<String, int>>[];
-    // Yo preparo una lista de (email -> mejor puntuación).
+    // Recorro totes les puntuacions guardades (email -> llista de punts).
+    for (final entry in scores.entries) {
+      final email = entry.key;
+      final list = entry.value;
 
-    for (final e in scores.entries) {
-      // Yo recorro todos los usuarios que tienen puntuaciones.
+      // Si l’usuari no té puntuacions, el salto.
+      if (list.isEmpty) continue;
 
-      if (e.value.isEmpty) continue;
-      // Yo ignoro si no hay puntuaciones.
+      // Calculo la millor puntuació (el màxim) d’aquest usuari.
+      final best = _maxOf(list);
 
-      final best = e.value.reduce((a, b) => a > b ? a : b);
-      // Yo saco la mejor puntuación del usuario.
-
-      entries.add(MapEntry(e.key, best));
-      // Yo guardo el resultado.
+      // Guardo l’email i la seva millor puntuació.
+      bestByUser.add(MapEntry<String, int>(email, best));
     }
 
-    entries.sort((a, b) => b.value.compareTo(a.value));
-    // Yo ordeno de mayor a menor (más puntos = mejor).
+    // Ordeno les puntuacions de major a menor.
+    bestByUser.sort(_compareDesc);
 
-    final top = entries.take(10).toList();
-    // Yo me quedo con el top 10.
+    // Si hi ha més de 10 resultats, em quedo només amb el top 10.
+    if (bestByUser.length > 10) {
+      bestByUser = bestByUser.sublist(0, 10);
+    }
 
-    if (top.isEmpty) return "No hay highscores todavía.";
-    // Si no hay datos, devuelvo mensaje.
-
+    // Preparo el text de sortida utilitzant un StringBuffer.
     final buffer = StringBuffer();
-    // Yo uso un buffer para construir el texto.
+    buffer.writeln("=== TOP 10 (PUNTS) ===");
 
-    buffer.writeln("=== HIGHSCORES (PUNTOS) ===");
-    // Yo escribo el título.
-
-    for (int i = 0; i < top.length; i++) {
-      buffer.writeln("${i + 1}. ${top[i].key} -> ${top[i].value} puntos");
-      // Yo escribo cada posición del ranking.
+    // Si no hi ha puntuacions, ho indico explícitament.
+    if (bestByUser.isEmpty) {
+      buffer.writeln("No hi ha puntuacions encara.");
+      return buffer.toString();
     }
 
+    // Imprimeixo el rànquing numerat.
+    for (int i = 0; i < bestByUser.length; i++) {
+      buffer.writeln(
+        "${i + 1}. ${bestByUser[i].key} -> ${bestByUser[i].value}",
+      );
+    }
+
+    // Retorno el text final.
     return buffer.toString();
-    // Yo devuelvo el texto final.
+  }
+
+  /// Calculo el valor màxim d’una llista d’enters.
+  /// Aquest mètode s’utilitza per obtenir la millor puntuació d’un usuari.
+  int _maxOf(List<int> list) {
+    var best = list[0];
+
+    // Recorro la resta de valors comparant-los amb el millor actual.
+    for (int i = 1; i < list.length; i++) {
+      if (list[i] > best) best = list[i];
+    }
+
+    return best;
+  }
+
+  /// Comparo dues entrades per ordenar-les de manera descendent.
+  /// Retorno positiu si b té més punts que a.
+  int _compareDesc(MapEntry<String, int> a, MapEntry<String, int> b) {
+    return b.value.compareTo(a.value);
   }
 }

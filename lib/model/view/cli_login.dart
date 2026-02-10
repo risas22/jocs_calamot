@@ -1,313 +1,332 @@
 import 'package:jocs_calamot/utils/string_extensions.dart';
-// Yo importo la extensión para validar emails.
 
 import '../../utils/cli_io.dart';
-// Yo importo los helpers de consola (readLineOrEmpty y readNonEmptyOrCommand).
-
 import '../viewmodel/app_viewmodel.dart';
-// Yo importo el ViewModel para registrar y hacer login.
+
+/// RESUM GENERAL
+/// Represento la vista CLI del **Login / Registre**.
+/// Des d’aquí jo permeto:
+/// - Iniciar sessió amb email + contrasenya,
+/// - Registrar un usuari nou (email + contrasenya + nick),
+/// - Cancel·lar l’operació (E) en qualsevol moment,
+/// - Tornar enrere (B) quan estic demanant dades,
+/// - Tancar l’aplicació (T).
+///
+/// IMPORTANT:
+/// - Aquí **encara no hi ha sessió real** fins que el login és correcte.
+/// - Si l’usuari fa “E” després d’haver fet login correcte (a la pausa),
+///   faig logout manualment per no deixar la sessió oberta.
+
 
 class CliLogin {
-  // Yo represento la Vista 1: login/registro.
+  /// Represento la vista CLI del Login/Registre.
 
-  bool run(AppViewModel vm) {
-    // Yo devuelvo true si el usuario decide cerrar la app.
-    // Yo devuelvo false si el usuario hace login correctamente.
-
+  bool run(AppViewModel app) {
+    // Mantinc el menú actiu fins que l’usuari entri correctament o tanqui l’app.
     while (true) {
-      // Yo repito el menú hasta que el usuario salga o haga login.
+      try {
+        // Mostro el menú principal de login/registre.
+        _printMenu();
 
-      print("""
-=== LOGIN / REGISTRO ===
-[I] Log In
-[R] Registrar-se
-[T] Tancar App
-""");
-      // Yo muestro el menú de login/registro.
+        // Llegeixo una opció del menú:
+        // - Només accepto I o R com a opcions reals.
+        // - E i T són comandes globals (LogoutException / ExitAppException).
+        final op = readOption(
+          label: "Opció",
+          validOptions: const ["I", "R"],
+          allowBack: false,
+          allowLogout: true, // E -> LogoutException (aquí ho interpreto com “cancel·lar”)
+          allowExit: true,   // T -> ExitAppException
+        );
 
-      final op = readLineOrEmpty("ESCOJA UNA OPCIÓN: ").toUpperCase();
-      // Yo leo la opción y la normalizo.
+        // Executo l’acció segons l’opció escollida.
+        switch (op) {
+          case "R":
+          // Inicio el flux de registre.
+            _registerFlow(app);
+            break;
 
-      if (op == "T") {
-        // Si el usuario elige salir...
+          case "I":
+          // Inicio el flux de login.
+            final ok = _loginFlow(app);
 
+            // Si ok és true, el caller ha d’anar al menú d’usuari (per això retorno false).
+            if (ok) return false;
+            break;
+        }
+      } on LogoutException {
+        // Aquí E significa “cancel·lar” perquè no hi ha una sessió real a tancar.
+        print("OK: operació cancel·lada.");
+      } on ExitAppException {
+        // Si l’usuari prem T, indico al caller que tanqui l’aplicació.
         return true;
-        // Yo indico que la app debe cerrarse.
       }
+    }
+  }
 
-      if (op == "R") {
-        // Si el usuario elige registrar...
+  void _printMenu() {
+    // Imprimeixo el menú principal de login/registre.
+    print("""
+╔══════════════════════════════════════════════╗
+║               MENÚ LOGIN / REGISTRE          ║
+╚══════════════════════════════════════════════╝
+[I] Iniciar sessió
+[R] Registrar-se
+[E] Cancel·lar (logout)
+[T] Tancar aplicació
+""");
+  }
 
-        _registerFlow(vm);
-        // Yo ejecuto el flujo de registro.
+  void _registerFlow(AppViewModel app) {
+    // Gestiono el registre d’un usuari nou.
 
-        continue;
-        // Yo vuelvo al menú.
-      }
+    print("\n--- REGISTRAR USUARI ---");
+    print("(B per tornar | E per cancel·lar | T per tancar l’app)");
 
-      if (op == "I") {
-        // Si el usuario elige login...
+    // Repeteixo fins que registri correctament o l’usuari cancel·li.
+    while (true) {
+      try {
+        // Demano l’email.
+        final email = _askRegisterEmail(app);
+        // Si l’usuari fa B, surto del registre.
+        if (email == null) return;
 
-        final ok = _loginFlow(vm);
-        // Yo intento hacer login.
+        // Demano la contrasenya.
+        final password = _askRegisterPassword();
+        // Si l’usuari fa B, surto del registre.
+        if (password == null) return;
 
-        if (ok) {
-          // Si el login es correcto...
+        // Demano el nick.
+        final nick = _askRegisterNick();
+        // Si l’usuari fa B, surto del registre.
+        if (nick == null) return;
 
-          return false;
-          // Yo indico que pasamos al menú de usuario.
+        // Intento registrar l’usuari al ViewModel.
+        final ok = app.register(email, password, nick);
+
+        // Si no és ok és perquè l’email ja existia.
+        if (!ok) {
+          print("ERROR: aquest email ja està registrat.");
+          continue;
         }
 
-        continue;
-        // Si falla, yo vuelvo al menú.
-      }
+        // Si tot va bé, confirmo el registre.
+        print("OK: usuari registrat correctament.");
 
-      print("ERROR: opción no válida.");
-      // Yo muestro error si la opción no existe.
-    }
-  }
-
-  void _registerFlow(AppViewModel vm) {
-    // Yo implemento el flujo de registro con volver (B) y salir (S).
-
-    print("""
-=== REGISTRAR USUARIO ===
-(Escriba B para volver atrás | S para salir)
-""");
-
-    try {
-      // Yo envuelvo el registro por si el usuario decide salir con S.
-
-      final email = _askEmailForRegister(vm);
-      // Yo pido el email (puede devolver null si el usuario vuelve atrás).
-
-      if (email == null) return;
-      // Si vuelve atrás, yo salgo del registro.
-
-      final password = _askPasswordForRegister();
-      // Yo pido la contraseña.
-
-      if (password == null) return;
-      // Si vuelve atrás, yo salgo del registro.
-
-      final nick = _askNickForRegister();
-      // Yo pido el nick (ESTO ES LO QUE TE ESTABA FALTANDO / MAL LLAMADO).
-
-      if (nick == null) return;
-      // Si vuelve atrás, yo salgo del registro.
-
-      final ok = vm.register(email, password, nick);
-      // Yo intento registrar al usuario en el ViewModel.
-
-      if (!ok) {
-        // Si el registro falla...
-
-        print("ERROR: este email ya está registrado.");
-        // Yo informo del error.
-
+        // Faig una pausa per deixar que l’usuari llegeixi el missatge.
+        _pauseInLogin(app, label: "Prem ENTER o B per tornar");
         return;
+      } on LogoutException {
+        // Si prem E en mig del registre, ho interpreto com cancel·lació.
+        print("OK: registre cancel·lat.");
+        return;
+      } on ExitAppException {
+        // Si prem T, rellanço perquè el caller tanqui l’app.
+        rethrow;
       }
-
-      print("OK: usuario registrado correctamente.");
-      // Yo confirmo que el registro ha terminado bien.
-    } on ExitAppException {
-      // Si el usuario decide salir...
-
-      rethrow;
-      // Yo propago la excepción al main para cerrar la app.
     }
   }
 
-  bool _loginFlow(AppViewModel vm) {
-    // Yo implemento el flujo de login con volver (B) y salir (S).
+  bool _loginFlow(AppViewModel app) {
+    // Gestiono l’inici de sessió.
 
-    print("""
-=== INICIAR SESIÓN ===
-(Escriba B para volver atrás | S para salir)
-""");
+    print("\n--- INICIAR SESSIÓ ---");
+    print("(B per tornar | E per cancel·lar | T per tancar l’app)");
 
-    if (vm.users.isEmpty) {
-      // Si no hay usuarios...
-
-      print("ERROR: no hay usuarios registrados.");
-      // Yo informo.
-
+    // Si no hi ha usuaris, aviso i retorno false.
+    if (app.users.isEmpty) {
+      print("ERROR: encara no hi ha usuaris registrats.");
+      _pauseInLogin(app, label: "Prem ENTER o B per tornar");
       return false;
-      // Yo vuelvo al menú.
     }
 
-    try {
-      // Yo envuelvo el login por si el usuario decide salir con S.
+    // Repeteixo fins que el login sigui correcte o l’usuari cancel·li.
+    while (true) {
+      try {
+        // Demano email vàlid existent.
+        final email = _askLoginEmail(app);
+        if (email == null) return false;
 
-      final email = _askEmailForLogin(vm);
-      // Yo pido el email (puede devolver null si el usuario vuelve atrás).
+        // Demano la contrasenya.
+        final password = _askLoginPassword();
+        if (password == null) return false;
 
-      if (email == null) return false;
-      // Si vuelve atrás, yo vuelvo al menú.
+        // Intento fer login.
+        final ok = app.login(email, password);
 
-      final password = _askPasswordForLogin();
-      // Yo pido la contraseña.
+        // Si falla, aviso i torno a demanar.
+        if (!ok) {
+          print("ERROR: credencials incorrectes.");
+          continue;
+        }
 
-      if (password == null) return false;
-      // Si vuelve atrás, yo vuelvo al menú.
+        // Si va bé, mostro benvinguda.
+        print("OK: sessió iniciada. Benvingut/da ${app.activeUser!.nick}!");
 
-      final ok = vm.login(email, password);
-      // Yo intento autenticar al usuario.
+        // Ara faig una pausa “segura”.
+        // Si aquí l’usuari prem E, faig logout per no deixar la sessió oberta.
+        try {
+          _pauseInLogin(app, label: "Prem ENTER o B per continuar");
+        } on LogoutException {
+          app.logout();
+          print("OK: sessió tancada.");
+          return false;
+        }
 
-      if (!ok) {
-        // Si falla...
-
-        print("ERROR: credenciales incorrectas.");
-        // Yo informo.
-
+        // Si no ha cancel·lat, retorno true (caller anirà al menú d’usuari).
+        return true;
+      } on LogoutException {
+        // Si prem E dins del flux de login, ho considero cancel·lació.
+        print("OK: inici de sessió cancel·lat.");
         return false;
+      } on ExitAppException {
+        // Si prem T, rellanço perquè el caller tanqui l’app.
+        rethrow;
       }
-
-      print("OK: login correcto. Bienvenido/a ${vm.activeUser!.nick}!");
-      // Yo doy la bienvenida.
-
-      return true;
-      // Yo confirmo que el login ha sido correcto.
-    } on ExitAppException {
-      // Si el usuario decide salir...
-
-      rethrow;
-      // Yo propago la excepción al main para cerrar la app.
     }
   }
 
-  String? _askEmailForRegister(AppViewModel vm) {
-    // Yo pido un email para registro.
+  // =========================================================
+  // INPUTS
+  // =========================================================
 
+  String? _askRegisterEmail(AppViewModel app) {
+    // Demano un email vàlid que no estigui registrat.
     while (true) {
-      final email = readNonEmptyOrCommand("Email");
-      // Yo leo el email o un comando.
+      final email = readNonEmptyOrCommand(
+        label: "Email",
+        allowBack: true,
+        allowLogout: true,
+        allowExit: true,
+      );
 
+      // Si l’usuari fa B, retorno null.
       if (email == null) return null;
-      // Si vuelve atrás, yo devuelvo null.
 
+      // Valido el format d’email.
       if (!email.isValidEmail()) {
-        // Si el formato es incorrecto...
-
-        print("ERROR: formato de email inválido.");
-        // Yo informo.
-
+        print("ERROR: format d’email no vàlid.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      if (vm.existsUser(email)) {
-        // Si ya existe...
-
-        print("ERROR: este email ya está registrado.");
-        // Yo informo.
-
+      // Comprovo que no existeixi.
+      if (app.existsUser(email)) {
+        print("ERROR: aquest email ja està registrat.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      return email;
-      // Si llega aquí, el email es válido y no existe.
+      // Si tot ok, retorno l’email net.
+      return email.trim();
     }
   }
 
-  String? _askEmailForLogin(AppViewModel vm) {
-    // Yo pido un email para login.
-
+  String? _askLoginEmail(AppViewModel app) {
+    // Demano un email vàlid que existeixi al sistema.
     while (true) {
-      final email = readNonEmptyOrCommand("Email");
-      // Yo leo el email o un comando.
+      final email = readNonEmptyOrCommand(
+        label: "Email",
+        allowBack: true,
+        allowLogout: true,
+        allowExit: true,
+      );
 
+      // Si l’usuari fa B, retorno null.
       if (email == null) return null;
-      // Si vuelve atrás, yo devuelvo null.
 
+      // Valido el format d’email.
       if (!email.isValidEmail()) {
-        // Si el formato es incorrecto...
-
-        print("ERROR: formato de email inválido.");
-        // Yo informo.
-
+        print("ERROR: format d’email no vàlid.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      if (!vm.existsUser(email)) {
-        // Si no existe...
-
-        print("ERROR: el usuario no existe.");
-        // Yo informo.
-
+      // Comprovo que l’usuari existeixi.
+      if (!app.existsUser(email)) {
+        print("ERROR: aquest usuari no existeix.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      return email;
-      // Si llega aquí, el email existe y es válido.
+      // Si tot ok, retorno l’email net.
+      return email.trim();
     }
   }
 
-  String? _askPasswordForRegister() {
-    // Yo pido una contraseña para registro.
-
+  String? _askRegisterPassword() {
+    // Demano una contrasenya amb mínim 4 caràcters.
     while (true) {
-      final pass = readNonEmptyOrCommand("Contraseña (mínimo 4)");
-      // Yo leo la contraseña o un comando.
+      final pass = readNonEmptyOrCommand(
+        label: "Contrasenya (mínim 4)",
+        allowBack: true,
+        allowLogout: true,
+        allowExit: true,
+      );
 
+      // Si l’usuari fa B, retorno null.
       if (pass == null) return null;
-      // Si vuelve atrás, yo devuelvo null.
 
-      if (pass.length < 4) {
-        // Si es demasiado corta...
-
-        print("ERROR: la contraseña debe tener mínimo 4 caracteres.");
-        // Yo informo.
-
+      // Valido longitud mínima.
+      if (pass.trim().length < 4) {
+        print("ERROR: la contrasenya ha de tenir mínim 4 caràcters.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      return pass;
-      // Si llega aquí, la contraseña es válida.
+      // Si tot ok, retorno la contrasenya neta.
+      return pass.trim();
     }
   }
 
-  String? _askPasswordForLogin() {
-    // Yo pido contraseña para login.
+  String? _askLoginPassword() {
+    // Demano la contrasenya (sense validació extra).
+    final pass = readNonEmptyOrCommand(
+      label: "Contrasenya",
+      allowBack: true,
+      allowLogout: true,
+      allowExit: true,
+    );
 
-    while (true) {
-      final pass = readNonEmptyOrCommand("Contraseña");
-      // Yo leo la contraseña o un comando.
+    // Si l’usuari fa B, retorno null.
+    if (pass == null) return null;
 
-      if (pass == null) return null;
-      // Si vuelve atrás, yo devuelvo null.
-
-      return pass;
-      // Yo devuelvo la contraseña (para login no valido longitud).
-    }
+    // Retorno la contrasenya neta.
+    return pass.trim();
   }
 
-  String? _askNickForRegister() {
-    // Yo pido el nick para el registro.
-
+  String? _askRegisterNick() {
+    // Demano un nick amb mínim 5 caràcters.
     while (true) {
-      final nick = readNonEmptyOrCommand("Nick (mínimo 5)");
-      // Yo leo el nick o un comando.
+      final nick = readNonEmptyOrCommand(
+        label: "Nick (mínim 5)",
+        allowBack: true,
+        allowLogout: true,
+        allowExit: true,
+      );
 
+      // Si l’usuari fa B, retorno null.
       if (nick == null) return null;
-      // Si vuelve atrás, yo devuelvo null.
 
-      if (nick.length <= 4) {
-        // Si es demasiado corto...
-
-        print("ERROR: el nick debe tener más de 4 caracteres.");
-        // Yo informo.
-
+      // Valido longitud mínima.
+      if (nick.trim().length < 5) {
+        print("ERROR: el nick ha de tenir mínim 5 caràcters.");
         continue;
-        // Yo vuelvo a pedir.
       }
 
-      return nick;
-      // Si llega aquí, el nick es válido.
+      // Si tot ok, retorno el nick net.
+      return nick.trim();
     }
+  }
+
+  // =========================================================
+  // PAUSE
+  // =========================================================
+
+  void _pauseInLogin(AppViewModel app, {required String label}) {
+    // Faig una pausa com waitForBackLogoutExit, però local a la pantalla de login.
+    // Així puc controlar el comportament (per exemple, fer logout després de login si cal).
+    readNonEmptyOrCommand(
+      label: label,
+      allowBack: true,
+      allowLogout: true,
+      allowExit: true,
+      allowEmptyAsBack: true, // ENTER buit també compta com “tornar”
+    );
   }
 }

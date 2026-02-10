@@ -1,18 +1,18 @@
-// Yo creo extensiones sobre String para reutilizar validaciones.
+// Creo extensiones sobre String para reutilizar validaciones.
 
 extension StringEmailValidation on String {
-  // Yo añado el método isValidEmail() a cualquier String.
+  // Añado el metodo isValidEmail() a cualquier String.
 
   bool isValidEmail() {
-    // Yo valido si el string tiene formato de email.
+    // Valido si el string tiene formato de email.
 
     final value = trim();
-    // Yo elimino espacios.
+    // Elimino espacios.
 
     final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-    // Yo defino un patrón simple para email.
+    // Defino un patrón simple para email.
 
     return regex.hasMatch(value);
-    // Yo devuelvo true si cumple el formato.
+    // Devuelvo true si cumple el formato.
   }
 }
